@@ -21,6 +21,10 @@ export interface Person {
   partnerIds: string[];
   /** Status of each partnership, by partner id; missing means "together". Kept symmetric. */
   partnerStatus: Record<string, PartnerStatus>;
+  /** How this person is a child of each parent, by parent id; missing means "biological". */
+  childKind: Record<string, ChildKind>;
+  /** How close each sibling tie is, by sibling id; missing means "close". Kept symmetric. */
+  siblingBond: Record<string, SiblingBond>;
   /** Position in their row, set when the user drags cards to reorder it. */
   order?: number;
 }
@@ -31,6 +35,21 @@ export const PARTNER_STATUS_LABEL: Record<PartnerStatus, string> = {
   together: "Together",
   separated: "Separated",
   divorced: "Divorced",
+};
+
+export type ChildKind = "biological" | "adopted";
+
+export const CHILD_KIND_LABEL: Record<ChildKind, string> = {
+  biological: "Biological",
+  adopted: "Adopted",
+};
+
+export type SiblingBond = "close" | "distant" | "estranged";
+
+export const SIBLING_BOND_LABEL: Record<SiblingBond, string> = {
+  close: "Close",
+  distant: "Distant",
+  estranged: "Estranged",
 };
 
 export interface Tree {

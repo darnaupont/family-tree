@@ -1,4 +1,5 @@
 import type { SVGProps } from "react";
+import type { ChildKind, SiblingBond } from "@/lib/family/types";
 
 type P = SVGProps<SVGSVGElement>;
 
@@ -89,3 +90,56 @@ export const LogOutIcon = (p: P) => (
 export const GridIcon = (p: P) => (
   <svg {...base(p)}><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" /></svg>
 );
+
+// ---------- child kinds and sibling closeness ----------
+
+/** Biological child: a strand of DNA. */
+export const DnaIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M7 3c0 6 10 6 10 12s-10 3-10 6M17 3c0 6-10 6-10 12s10 3 10 6" />
+    <path d="M8.5 6.5h7M8.5 17.5h7" />
+  </svg>
+);
+/** Adopted child: a house with a heart. */
+export const HomeHeartIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d="M3.5 11 12 4l8.5 7M5.5 9.5V20h13V9.5" />
+    <path d="M12 17.2s-3-1.8-3-3.7c0-1 .8-1.8 1.7-1.8.6 0 1 .3 1.3.8.3-.5.7-.8 1.3-.8.9 0 1.7.8 1.7 1.8 0 1.9-3 3.7-3 3.7z" />
+  </svg>
+);
+/** Distant sibling: two people far apart. */
+export const ApartIcon = (p: P) => (
+  <svg {...base(p)}>
+    <circle cx="4.5" cy="12" r="2" />
+    <circle cx="19.5" cy="12" r="2" />
+    <path d="M9 12h6M10.5 9.5 8 12l2.5 2.5M13.5 9.5 16 12l-2.5 2.5" />
+  </svg>
+);
+/** Estranged sibling: a broken heart. */
+export const BrokenHeartIcon = (p: P) => (
+  <svg {...base(p)}>
+    <path d={HEART_PATH} />
+    <path d="M12 7.5 10.5 11l3 2-1.5 3.5" />
+  </svg>
+);
+
+type Icon = (p: P) => React.JSX.Element;
+
+export const CHILD_KIND_ICON: Record<ChildKind, Icon> = {
+  biological: DnaIcon,
+  adopted: HomeHeartIcon,
+  step: LinkIcon,
+};
+
+export const SIBLING_BOND_ICON: Record<SiblingBond, Icon> = {
+  close: HeartIcon,
+  distant: ApartIcon,
+  estranged: BrokenHeartIcon,
+};
+
+/** Icon colour for each closeness, used on the tree. */
+export const SIBLING_BOND_COLOR: Record<SiblingBond, string> = {
+  close: "#3f7d5c",
+  distant: "#8a7d6c",
+  estranged: "#c2453d",
+};

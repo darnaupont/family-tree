@@ -7,16 +7,30 @@ import * as T from "@/lib/family/tree";
 import {
   GENDER_STYLE,
   PARTNER_STATUS_LABEL,
+  CHILD_KIND_LABEL,
+  SIBLING_BOND_LABEL,
   type Gender,
   type PartnerStatus,
   type Person,
+  type ChildKind,
+  type SiblingBond,
   type Tree,
 } from "@/lib/family/types";
 import Avatar from "./Avatar";
-import { CameraIcon, ChevronIcon, LinkIcon, PlusIcon, TrashIcon, XIcon } from "./icons";
+import {
+  CameraIcon,
+  ChevronIcon,
+  DnaIcon,
+  LinkIcon,
+  PlusIcon,
+  CHILD_KIND_ICON,
+  SIBLING_BOND_ICON,
+  TrashIcon,
+  XIcon,
+} from "./icons";
 
 export type RelativeKind = "parent" | "partner" | "child" | "sibling";
-type LinkKind = "parent" | "partner" | "child";
+type LinkKind = "parent" | "partner" | "child" | "sibling";
 
 interface Props {
   tree: Tree;
@@ -85,17 +99,22 @@ export default function PersonPanel({
         ? T.canLinkParent(tree, id, linkTarget)
         : linkKind === "child"
           ? T.canLinkParent(tree, linkTarget, id)
-          : T.canLinkPartners(tree, id, linkTarget);
+          : linkKind === "sibling"
+            ? T.canLinkSiblings(tree, id, linkTarget)
+            : T.canLinkPartners(tree, id, linkTarget);
     if (error) {
       setMessage(error);
       return;
     }
+    const newParentId = T.newId();
     commit((t) =>
       linkKind === "parent"
         ? T.linkParent(t, id, linkTarget)
         : linkKind === "child"
           ? T.linkParent(t, linkTarget, id)
-          : T.linkPartners(t, id, linkTarget),
+          : linkKind === "sibling"
+            ? T.linkSiblings(t, id, linkTarget, newParentId)
+            : T.linkPartners(t, id, linkTarget),
     );
     setLinkTarget("");
     setMessage(null);
@@ -268,13 +287,14 @@ export default function PersonPanel({
           <SectionTitle>Family</SectionTitle>
           {!hasFamily && (
             <p className="rounded-xl border border-dashed border-stone-200 px-4 py-3 text-[13px] text-stone-500">
-              No relatives yet. Add a parent, partner or child to grow the tree.
+              No relatives yet. Add a parent, partner, child or sibling to grow the tree.
             </p>
           )}
           <RelationGroup
             title="Parents"
             people={parents}
             onSelect={onSelect}
+            extra={(p) => <ChildKindSelect child={person} parent={p} />}
             onRemove={(pid) => commit((t) => T.unlinkParent(t, id, pid))}
           />
           {partners.length > 0 && (
@@ -310,9 +330,15 @@ export default function PersonPanel({
             title={partners.length ? "Children with an unknown other parent" : "Children"}
             people={soloChildren}
             onSelect={onSelect}
+            extra={(c) => <ChildKindSelect child={c} parent={person} />}
             onRemove={(cid) => commit((t) => T.unlinkParent(t, cid, id))}
           />
-          <RelationGroup title="Siblings" people={siblings} onSelect={onSelect} />
+          <RelationGroup
+            title="Siblings"
+            people={siblings}
+            onSelect={onSelect}
+            extra={(s) => <SiblingTags tree={tree} person={person} sibling={s} />}
+          />
 
           <div className="grid grid-cols-2 gap-2 pt-1">
             <AddButton
@@ -368,12 +394,7 @@ export default function PersonPanel({
                 </>
               )}
             </div>
-            <AddButton
-              label="Sibling"
-              disabled={parents.length === 0}
-              hint="Add a parent first"
-              onClick={() => onAddRelative("sibling")}
-            />
+            <AddButton label="Sibling" onClick={() => onAddRelative("sibling")} />
           </div>
 
           {/* Link to someone already in the tree */}
@@ -415,6 +436,7 @@ export default function PersonPanel({
                     <option value="parent">is a parent of {person.firstName || "them"}</option>
                     <option value="partner">is a partner of {person.firstName || "them"}</option>
                     <option value="child">is a child of {person.firstName || "them"}</option>
+                    <option value="sibling">is a sibling of {person.firstName || "them"}</option>
                   </select>
                   <button
                     type="button"
@@ -610,7 +632,14 @@ function CoupleCard({
         {kids.length > 0 && (
           <ul>
             {kids.map((k) => (
-              <PersonRow key={k.id} person={k} size={26} onSelect={onSelect} onRemove={onRemoveChild} />
+              <PersonRow
+                key={k.id}
+                person={k}
+                size={26}
+                onSelect={onSelect}
+                onRemove={onRemoveChild}
+                extra={<ChildKindSelect child={k} parent={person} />}
+              />
             ))}
           </ul>
         )}
@@ -623,6 +652,97 @@ function CoupleCard({
           Add child with {partner.firstName || "them"}
         </button>
       </div>
+    </div>
+  );
+}
+
+const tagCls =
+  "shrink-0 cursor-pointer appearance-none rounded-lg border py-1 pl-6 pr-2 text-[12px] font-medium outline-none transition focus:ring-4 focus:ring-emerald-900/10";
+
+/** A small select with the icon for its current value on the left. */
+function IconSelect({
+  icon: Icon,
+  className,
+  children,
+  ...props
+}: React.SelectHTMLAttributes<HTMLSelectElement> & { icon: typeof DnaIcon }) {
+  return (
+    <span className="relative inline-flex shrink-0">
+      <Icon
+        width={13}
+        height={13}
+        className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2"
+      />
+      <select {...props} className={`${tagCls} ${className ?? ""}`}>
+        {children}
+      </select>
+    </span>
+  );
+}
+
+/** How close two siblings are, kept the same on both. */
+/** How `child` is a child of `parent`: biological, adopted or step. */
+function ChildKindSelect({ child, parent }: { child: Person; parent: Person }) {
+  const kind = T.childKind(child, parent.id);
+  return (
+    <IconSelect
+      icon={CHILD_KIND_ICON[kind]}
+      title={CHILD_KIND_LABEL[kind]}
+      aria-label={`How ${T.fullName(child)} is a child of ${T.fullName(parent)}`}
+      value={kind}
+      onChange={(e) =>
+        commit((t) => T.setChildKind(t, child.id, parent.id, e.target.value as ChildKind))
+      }
+      className={`mr-1 ${
+        kind === "biological"
+          ? "border-stone-200 bg-stone-50 text-stone-600"
+          : "border-amber-200 bg-amber-50 text-amber-800"
+      }`}
+    >
+      {(Object.keys(CHILD_KIND_LABEL) as ChildKind[]).map((k) => (
+        <option key={k} value={k}>
+          {CHILD_KIND_LABEL[k]}
+        </option>
+      ))}
+    </IconSelect>
+  );
+}
+
+function SiblingTags({ tree, person, sibling }: { tree: Tree; person: Person; sibling: Person }) {
+  const bond = T.siblingBond(person, sibling.id);
+  const half = T.isHalfSibling(tree, person.id, sibling.id);
+  return (
+    <div className="mr-1 flex shrink-0 items-center gap-1">
+      {half && (
+        <span
+          title="They share only one parent"
+          className="rounded-md bg-stone-100 px-1.5 py-0.5 text-[11px] font-medium text-stone-500"
+        >
+          Half
+        </span>
+      )}
+      <IconSelect
+        icon={SIBLING_BOND_ICON[bond]}
+        title={SIBLING_BOND_LABEL[bond]}
+        aria-label={`Relationship with ${T.fullName(sibling)}`}
+        value={bond}
+        onChange={(e) =>
+          commit((t) => T.setSiblingBond(t, person.id, sibling.id, e.target.value as SiblingBond))
+        }
+        className={
+          bond === "close"
+            ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+            : bond === "distant"
+              ? "border-stone-200 bg-stone-100 text-stone-600"
+              : "border-red-200 bg-red-50 text-red-700"
+        }
+      >
+        {(Object.keys(SIBLING_BOND_LABEL) as SiblingBond[]).map((b) => (
+          <option key={b} value={b}>
+            {SIBLING_BOND_LABEL[b]}
+          </option>
+        ))}
+      </IconSelect>
     </div>
   );
 }

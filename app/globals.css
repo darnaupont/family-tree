@@ -47,6 +47,11 @@ body {
 .edge-partner.edge-ended.edge-on {
   stroke: #9c8f7e;
 }
+.edge-sibling {
+  stroke: #b9ab96;
+  stroke-width: 1.5;
+  stroke-dasharray: 2 4;
+}
 .edge-dim {
   opacity: 0.22;
 }

@@ -1,4 +1,4 @@
-import type { Gender, PartnerStatus, Person, Tree } from "./types";
+import type { ChildKind, Gender, PartnerStatus, Person, SiblingBond, Tree } from "./types";
 
 // ---------- construction ----------
 
@@ -24,6 +24,8 @@ export function blankPerson(id: string, patch: Partial<Person> = {}): Person {
     parentIds: [],
     partnerIds: [],
     partnerStatus: {},
+    childKind: {},
+    siblingBond: {},
     ...patch,
   };
 }
@@ -101,6 +103,21 @@ export const partnersOf = (tree: Tree, id: string) =>
 export const partnerStatus = (p: Person, partnerId: string): PartnerStatus =>
   p.partnerStatus[partnerId] ?? "together";
 
+export const childKind = (child: Person, parentId: string): ChildKind =>
+  child.childKind[parentId] ?? "biological";
+
+export const siblingBond = (p: Person, siblingId: string): SiblingBond =>
+  p.siblingBond[siblingId] ?? "close";
+
+/** True when two siblings share only one of their parents. */
+export function isHalfSibling(tree: Tree, a: string, b: string): boolean {
+  const A = tree.people[a];
+  const B = tree.people[b];
+  if (!A || !B) return false;
+  const shared = A.parentIds.filter((p) => B.parentIds.includes(p)).length;
+  return shared > 0 && (shared < A.parentIds.length || shared < B.parentIds.length);
+}
+
 function without<T>(record: Record<string, T>, key: string): Record<string, T> {
   if (!(key in record)) return record;
   const next = { ...record };
@@ -173,12 +190,17 @@ export function removePerson(tree: Tree, id: string): Tree {
   for (const p of Object.values(tree.people)) {
     if (p.id === id) continue;
     people[p.id] =
-      p.parentIds.includes(id) || p.partnerIds.includes(id)
+      p.parentIds.includes(id) ||
+      p.partnerIds.includes(id) ||
+      id in p.childKind ||
+      id in p.siblingBond
         ? {
             ...p,
             parentIds: p.parentIds.filter((x) => x !== id),
             partnerIds: p.partnerIds.filter((x) => x !== id),
             partnerStatus: without(p.partnerStatus, id),
+            childKind: without(p.childKind, id),
+            siblingBond: without(p.siblingBond, id),
           }
         : p;
   }
@@ -209,7 +231,11 @@ export function linkParent(tree: Tree, childId: string, parentId: string): Tree 
 export function unlinkParent(tree: Tree, childId: string, parentId: string): Tree {
   const c = tree.people[childId];
   if (!c) return tree;
-  return put(tree, { ...c, parentIds: c.parentIds.filter((x) => x !== parentId) });
+  return put(tree, {
+    ...c,
+    parentIds: c.parentIds.filter((x) => x !== parentId),
+    childKind: without(c.childKind, parentId),
+  });
 }
 
 export function canLinkPartners(tree: Tree, a: string, b: string): string | null {
@@ -242,6 +268,49 @@ export function unlinkPartners(tree: Tree, a: string, b: string): Tree {
   );
 }
 
+/**
+ * Siblings are people who share parents, so linking two siblings gives both
+ * the union of their parents. Returns an error message, or null when allowed.
+ */
+export function canLinkSiblings(tree: Tree, a: string, b: string): string | null {
+  const A = tree.people[a];
+  const B = tree.people[b];
+  if (!A || !B) return "Person not found.";
+  if (a === b) return "A person can't be their own sibling.";
+  if (siblingsOf(tree, a).some((s) => s.id === b)) return "They're already siblings.";
+  const union = [...new Set([...A.parentIds, ...B.parentIds])];
+  if (union.length > 2)
+    return `${fullName(A)} and ${fullName(B)} already have different parents.`;
+  if (union.includes(a) || union.includes(b)) return "A parent can't also be a sibling.";
+  for (const [x, X] of [[a, A], [b, B]] as const) {
+    for (const p of union) {
+      if (!X.parentIds.includes(p) && descendantsOf(tree, x).has(p))
+        return "That would make someone their own ancestor.";
+    }
+  }
+  return null;
+}
+
+/**
+ * Makes two people siblings by giving each the other's parents. When neither
+ * has a parent yet, a blank parent (`newParentId`) is created for both.
+ */
+export function linkSiblings(tree: Tree, a: string, b: string, newParentId: string): Tree {
+  if (canLinkSiblings(tree, a, b)) return tree;
+  let next = tree;
+  let union = [...new Set([...tree.people[a].parentIds, ...tree.people[b].parentIds])];
+  if (union.length === 0) {
+    next = addPerson(next, blankPerson(newParentId, { lastName: tree.people[a].lastName }));
+    union = [newParentId];
+  }
+  for (const x of [a, b]) {
+    for (const p of union) {
+      if (!next.people[x].parentIds.includes(p)) next = linkParent(next, x, p);
+    }
+  }
+  return next;
+}
+
 export function setPartnerStatus(tree: Tree, a: string, b: string, status: PartnerStatus): Tree {
   const A = tree.people[a];
   const B = tree.people[b];
@@ -252,6 +321,29 @@ export function setPartnerStatus(tree: Tree, a: string, b: string, status: Partn
     tree,
     { ...A, partnerStatus: set(A.partnerStatus, b) },
     { ...B, partnerStatus: set(B.partnerStatus, a) },
+  );
+}
+
+/** Sets how a child is the child of one parent: biological, adopted or step. */
+export function setChildKind(tree: Tree, childId: string, parentId: string, kind: ChildKind): Tree {
+  const c = tree.people[childId];
+  if (!c || !c.parentIds.includes(parentId)) return tree;
+  const childKind =
+    kind === "biological" ? without(c.childKind, parentId) : { ...c.childKind, [parentId]: kind };
+  return put(tree, { ...c, childKind });
+}
+
+/** Sets how close a sibling tie is, on both siblings. */
+export function setSiblingBond(tree: Tree, a: string, b: string, bond: SiblingBond): Tree {
+  const A = tree.people[a];
+  const B = tree.people[b];
+  if (!A || !B || a === b) return tree;
+  const set = (rec: Record<string, SiblingBond>, key: string) =>
+    bond === "close" ? without(rec, key) : { ...rec, [key]: bond };
+  return put(
+    tree,
+    { ...A, siblingBond: set(A.siblingBond, b) },
+    { ...B, siblingBond: set(B.siblingBond, a) },
   );
 }
 
@@ -308,6 +400,14 @@ export function normalizeTree(raw: unknown): Tree {
     return out;
   };
 
+  const pick = <V extends string>(v: unknown, allowed: readonly V[]) => {
+    const out: Record<string, V> = {};
+    if (v && typeof v === "object") {
+      for (const [k, s] of Object.entries(v)) if (allowed.includes(s as V)) out[k] = s as V;
+    }
+    return out;
+  };
+
   const people: Record<string, Person> = {};
   for (const item of list) {
     if (!item || typeof item !== "object") continue;
@@ -330,6 +430,8 @@ export function normalizeTree(raw: unknown): Tree {
       parentIds: strs(r.parentIds),
       partnerIds: strs(r.partnerIds),
       partnerStatus: statuses(r.partnerStatus),
+      childKind: pick<ChildKind>(r.childKind, ["adopted", "step"]),
+      siblingBond: pick<SiblingBond>(r.siblingBond, ["distant", "estranged"]),
       ...(typeof r.order === "number" && Number.isFinite(r.order) ? { order: r.order } : {}),
     };
   }
@@ -357,6 +459,19 @@ export function normalizeTree(raw: unknown): Tree {
   }
   for (const p of Object.values(people)) {
     for (const [q, s] of Object.entries(p.partnerStatus)) people[q].partnerStatus[p.id] ??= s;
+  }
+  // Child kinds only for real parents.
+  for (const p of Object.values(people)) {
+    for (const k of Object.keys(p.childKind)) if (!p.parentIds.includes(k)) delete p.childKind[k];
+  }
+  // Keep sibling tags only for people who exist, and make them symmetric.
+  for (const p of Object.values(people)) {
+    for (const k of Object.keys(p.siblingBond)) {
+      if (!(k in people) || k === p.id) delete p.siblingBond[k];
+    }
+  }
+  for (const p of Object.values(people)) {
+    for (const [q, s] of Object.entries(p.siblingBond)) people[q].siblingBond[p.id] ??= s;
   }
   const name = typeof obj.name === "string" && obj.name.trim() ? obj.name : "Our Family";
   return { name, people };

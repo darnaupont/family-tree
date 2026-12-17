@@ -3,9 +3,17 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CARD_H, CARD_W, type ChildEdge, type TreeLayout } from "@/lib/family/layout";
 import { planRowMove, type RowMove } from "@/lib/family/reorder";
-import { ancestorsOf, descendantsOf } from "@/lib/family/tree";
-import { PARTNER_STATUS_LABEL, type Tree } from "@/lib/family/types";
-import { FitIcon, HEART_PATH, MinusIcon, PlusIcon } from "./icons";
+import { ancestorsOf, descendantsOf, fullName } from "@/lib/family/tree";
+import { PARTNER_STATUS_LABEL, SIBLING_BOND_LABEL, type Tree } from "@/lib/family/types";
+import {
+  CHILD_KIND_ICON,
+  FitIcon,
+  HEART_PATH,
+  MinusIcon,
+  PlusIcon,
+  SIBLING_BOND_COLOR,
+  SIBLING_BOND_ICON,
+} from "./icons";
 import PersonCard, { type CardState } from "./PersonCard";
 
 const MIN_K = 0.15;
@@ -276,6 +284,8 @@ export default function TreeCanvas({
     const down = focus.desc.has(e.childId) && e.parentIds.some((p) => p === selectedId || focus.desc.has(p));
     return up || down ? "edge edge-on" : "edge edge-dim";
   };
+  const siblingOn = (a: string, b: string) =>
+    !focus || a === selectedId || b === selectedId;
   const partnerOn = (a: string, b: string) =>
     !focus ||
     (focus.related.has(a) && focus.related.has(b) && (focus.line.has(a) || focus.line.has(b)));
@@ -296,6 +306,13 @@ export default function TreeCanvas({
               {layout.childEdges.map((e) => (
                 <path key={e.id} d={e.path} className={childEdgeClass(e)} />
               ))}
+              {layout.siblingEdges.map((e) => (
+                <path
+                  key={e.id}
+                  d={e.path}
+                  className={`edge edge-sibling ${focus ? (siblingOn(e.a, e.b) ? "edge-on" : "edge-dim") : ""}`}
+                />
+              ))}
               {layout.partnerEdges.map((e) => (
                 <path
                   key={e.id}
@@ -308,6 +325,37 @@ export default function TreeCanvas({
                 />
               ))}
             </g>
+            {layout.childEdges.map((e) => {
+              if (!e.kinds.length) return null;
+              const shown = [...new Set(e.kinds.map((k) => k.kind))];
+              const label = e.kinds
+                .map(({ parentId, kind }) => {
+                  const parent = tree.people[parentId] ? fullName(tree.people[parentId]) : "a parent";
+                  return kind === "adopted" ? `Adopted by ${parent}` : `Step-child of ${parent}`;
+                })
+                .join(" · ");
+              return (
+                <Badge
+                  key={`kind-${e.id}`}
+                  x={e.badge.x}
+                  y={e.badge.y}
+                  label={label}
+                  dim={focus !== null && childEdgeClass(e).includes("edge-dim")}
+                  icons={shown.map((k) => ({ Icon: CHILD_KIND_ICON[k], color: "#7a6a58" }))}
+                />
+              );
+            })}
+            {layout.siblingEdges.map((e) => (
+              <Badge
+                key={e.id}
+                x={e.mid.x}
+                y={e.mid.y}
+                label={SIBLING_BOND_LABEL[e.bond]}
+                dim={focus !== null && !siblingOn(e.a, e.b)}
+                stroke={e.bond === "estranged" ? "#f0c9c5" : "#ddd5c9"}
+                icons={[{ Icon: SIBLING_BOND_ICON[e.bond], color: SIBLING_BOND_COLOR[e.bond] }]}
+              />
+            ))}
             {layout.partnerEdges.map((e) =>
               e.mid ? (
                 <g
@@ -409,5 +457,36 @@ function ZoomButton({
     >
       {children}
     </button>
+  );
+}
+
+/** A small white pill of icons drawn on a line of the tree. */
+function Badge({
+  x,
+  y,
+  label,
+  icons,
+  dim,
+  stroke = "#ddd5c9",
+}: {
+  x: number;
+  y: number;
+  label: string;
+  icons: { Icon: (p: React.SVGProps<SVGSVGElement>) => React.JSX.Element; color: string }[];
+  dim: boolean;
+  stroke?: string;
+}) {
+  const w = 8 + icons.length * 14;
+  return (
+    <g
+      transform={`translate(${x} ${y})`}
+      className={`transition-opacity duration-200 ${dim ? "opacity-25" : ""}`}
+    >
+      <title>{label}</title>
+      <rect x={-w / 2} y={-10} width={w} height={20} rx={10} fill="#fff" stroke={stroke} strokeWidth="1.5" />
+      {icons.map(({ Icon, color }, i) => (
+        <Icon key={i} x={-w / 2 + 5 + i * 14} y={-6} width={12} height={12} style={{ color }} />
+      ))}
+    </g>
   );
 }

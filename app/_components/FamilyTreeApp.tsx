@@ -115,12 +115,12 @@ function FamilyTreeEditor({
           return coParentId ? T.linkParent(next, id, coParentId) : next;
         }
         case "sibling": {
-          let next = T.addPerson(
+          const next = T.addPerson(
             t,
             T.blankPerson(id, { lastName: base.lastName, secondLastName: base.secondLastName }),
           );
-          for (const pid of base.parentIds) next = T.linkParent(next, id, pid);
-          return next;
+          // With no parents yet, a blank shared parent is created so they count as siblings.
+          return T.linkSiblings(next, baseId, id, T.newId());
         }
       }
     });

@@ -1,4 +1,4 @@
-import type { PartnerStatus, Tree } from "./types";
+import type { ChildKind, PartnerStatus, SiblingBond, Tree } from "./types";
 
 /**
  * Generational layout.
@@ -43,11 +43,26 @@ export interface PartnerEdge {
   mid: { x: number; y: number } | null;
 }
 
+/** An arc between two siblings on the same row who aren't "close". */
+export interface SiblingEdge {
+  id: string;
+  a: string;
+  b: string;
+  path: string;
+  bond: SiblingBond;
+  /** Where to draw the badge. */
+  mid: { x: number; y: number };
+}
+
 export interface ChildEdge {
   id: string;
   childId: string;
   parentIds: string[];
   path: string;
+  /** Parents this person is an adopted or step child of; empty when all biological. */
+  kinds: { parentId: string; kind: ChildKind }[];
+  /** Where to draw the kind badge, on the drop line just above the child. */
+  badge: { x: number; y: number };
 }
 
 export interface Bounds {
@@ -61,6 +76,7 @@ export interface TreeLayout {
   nodes: Record<string, LayoutNode>;
   partnerEdges: PartnerEdge[];
   childEdges: ChildEdge[];
+  siblingEdges: SiblingEdge[];
   bounds: Bounds | null;
   generations: number;
 }
@@ -497,11 +513,46 @@ export function computeLayout(tree: Tree): TreeLayout {
   for (const f of families.values()) {
     for (const c of f.children) {
       const n = nodes[c];
+      const bus = n.y - ROW_GAP / 2 + f.lane;
+      const kinds = f.parents
+        .map((parentId) => ({ parentId, kind: tree.people[c].childKind[parentId] ?? "biological" }))
+        .filter((k): k is { parentId: string; kind: ChildKind } => k.kind !== "biological");
       childEdges.push({
         id: `${f.key}>${c}`,
         childId: c,
         parentIds: f.parents,
-        path: elbow(f.ox, f.oy, n.x + CARD_W / 2, n.y, n.y - ROW_GAP / 2 + f.lane),
+        path: elbow(f.ox, f.oy, n.x + CARD_W / 2, n.y, bus),
+        kinds,
+        badge: { x: n.x + CARD_W / 2, y: (bus + n.y) / 2 },
+      });
+    }
+  }
+
+  // --- sibling arcs, above the cards, only for ties that aren't close ---
+  const siblingEdges: SiblingEdge[] = [];
+  for (const id of g.ids) {
+    const p = tree.people[id];
+    for (const q of Object.keys(p.siblingBond)) {
+      if (id > q || !nodes[q]) continue;
+      if (!g.parents.get(id)!.some((x) => g.parents.get(q)!.includes(x))) continue;
+      const bond = p.siblingBond[q] ?? tree.people[q].siblingBond[id] ?? "close";
+      if (bond === "close") continue;
+      const [l, r] = nodes[id].x <= nodes[q].x ? [nodes[id], nodes[q]] : [nodes[q], nodes[id]];
+      if (l.y !== r.y) continue;
+      // Longer arcs rise higher, so arcs over the same gap don't share a badge spot.
+      const between = Object.values(nodes).filter(
+        (n) => n.row === l.row && n.x > l.x && n.x < r.x,
+      ).length;
+      const dip = Math.min(18 + between * 10, ROW_GAP / 2 - 8);
+      const x1 = l.x + CARD_W * 0.72;
+      const x2 = r.x + CARD_W * 0.28;
+      siblingEdges.push({
+        id: `${id}~${q}`,
+        a: id,
+        b: q,
+        bond,
+        path: `M${x1},${l.y} C${x1},${l.y - dip} ${x2},${l.y - dip} ${x2},${l.y}`,
+        mid: { x: (x1 + x2) / 2, y: l.y - dip * 0.75 },
       });
     }
   }
@@ -517,5 +568,5 @@ export function computeLayout(tree: Tree): TreeLayout {
     }
     : null;
 
-  return { nodes, partnerEdges, childEdges, bounds, generations };
+  return { nodes, partnerEdges, childEdges, siblingEdges, bounds, generations };
 }
