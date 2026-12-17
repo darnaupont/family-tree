@@ -1,26 +1,83 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
   --font-mono: var(--font-geist-mono);
+  --font-serif: var(--font-fraunces), Georgia, serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+:root {
+  color-scheme: light;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: #f6f3ee;
+  color: #292524;
+  font-family: var(--font-sans);
+  overscroll-behavior: none;
+}
+
+/* Dotted paper behind the tree. Size and position follow pan and zoom. */
+.canvas-bg {
+  background-color: #f6f3ee;
+  background-image: radial-gradient(circle at 1px 1px, rgba(120, 104, 84, 0.22) 1px, transparent 0);
+  background-size: 24px 24px;
+}
+
+/* Tree lines */
+.edge {
+  stroke: #c4b6a2;
+  stroke-width: 1.75;
+  transition: opacity 200ms, stroke 200ms, stroke-width 200ms;
+}
+.edge-partner {
+  stroke: #d7a9b7;
+  stroke-width: 2;
+}
+.edge-on {
+  stroke: #7a6248;
+  stroke-width: 2.4;
+}
+.edge-partner.edge-on {
+  stroke: #c4577b;
+}
+.edge-partner.edge-ended {
+  stroke: #c9bdac;
+}
+.edge-partner.edge-ended.edge-on {
+  stroke: #9c8f7e;
+}
+.edge-dim {
+  opacity: 0.22;
+}
+.edge-dashed {
+  stroke-dasharray: 5 6;
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.panel-in {
+  animation: panel-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.pop-in {
+  animation: pop-in 180ms ease-out;
 }
