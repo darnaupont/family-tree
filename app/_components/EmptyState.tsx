@@ -27,7 +27,7 @@ export default function EmptyState({ onAdd, onSample }: { onAdd: () => void; onS
             Explore an example
           </button>
         </div>
-        <p className="mt-6 text-[12px] text-stone-400">Saved automatically in this browser.</p>
+        <p className="mt-6 text-[12px] text-stone-400">Saved automatically to your account.</p>
       </div>
     </div>
   );

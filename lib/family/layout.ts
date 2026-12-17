@@ -169,7 +169,7 @@ function arrangeCluster(members: string[], g: Graph, order: Map<string, number>)
       const out = [ends[0]];
       const seen = new Set(out);
       let cur = ends[0];
-      for (;;) {
+      for (; ;) {
         const next = g.partners.get(cur)!.find((q) => set.has(q) && !seen.has(q));
         if (!next) break;
         out.push(next);
@@ -510,11 +510,11 @@ export function computeLayout(tree: Tree): TreeLayout {
   const all = Object.values(nodes);
   const bounds = all.length
     ? {
-        minX: Math.min(...all.map((n) => n.x)),
-        minY: Math.min(...all.map((n) => n.y)),
-        maxX: Math.max(...all.map((n) => n.x + CARD_W)),
-        maxY: Math.max(...all.map((n) => n.y + CARD_H)),
-      }
+      minX: Math.min(...all.map((n) => n.x)),
+      minY: Math.min(...all.map((n) => n.y)),
+      maxX: Math.max(...all.map((n) => n.x + CARD_W)),
+      maxY: Math.max(...all.map((n) => n.y + CARD_H)),
+    }
     : null;
 
   return { nodes, partnerEdges, childEdges, bounds, generations };

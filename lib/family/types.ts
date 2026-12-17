@@ -1,4 +1,4 @@
-export type Gender = "female" | "male" | "other";
+export type Gender = "female" | "male";
 
 export interface Person {
   id: string;
@@ -42,7 +42,7 @@ export const GENDER_STYLE: Record<
   Gender,
   { label: string; accent: string; soft: string; radius: string }
 > = {
-  female: { label: "Female", accent: "#c4577b", soft: "#fbeaf0", radius: "0" },
-  male: { label: "Male", accent: "#3e6ea6", soft: "#e7eef8", radius: "4rem" },
-  other: { label: "Unspecified", accent: "#5c8c6c", soft: "#e8f2ea", radius: "50%" },
+  female: { label: "Female", accent: "#c4577b", soft: "#fbeaf0", radius: "4rem" },
+  male: { label: "Male", accent: "#3e6ea6", soft: "#e7eef8", radius: "0" },
+  // other: { label: "Unspecified", accent: "#5c8c6c", soft: "#e8f2ea", radius: "50%" },
 };

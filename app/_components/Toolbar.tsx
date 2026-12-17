@@ -1,12 +1,16 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { SaveStatus } from "@/lib/family/store";
 import { fullName, lifespan } from "@/lib/family/tree";
 import type { Person } from "@/lib/family/types";
 import Avatar from "./Avatar";
 import {
   DownloadIcon,
   FitIcon,
+  GridIcon,
+  LogOutIcon,
   MoreIcon,
   PlusIcon,
   RedoIcon,
@@ -24,6 +28,9 @@ interface Props {
   generations: number;
   canUndo: boolean;
   canRedo: boolean;
+  save: SaveStatus;
+  email: string;
+  onSignOut: () => void;
   onRename: (name: string) => void;
   onUndo: () => void;
   onRedo: () => void;
@@ -50,20 +57,29 @@ export default function Toolbar(props: Props) {
   return (
     <header className="pointer-events-none absolute inset-x-3 top-3 z-30 flex items-center gap-3">
       <div className={`${pill} flex min-w-0 items-center gap-3 py-2 pl-2 pr-4`}>
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-800 to-emerald-950 text-emerald-50 shadow-inner">
-          <TreeIcon width={20} height={20} />
-        </div>
+        <Link
+          href="/"
+          title="All family trees"
+          aria-label="All family trees"
+          className="group flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-800 to-emerald-950 text-emerald-50 shadow-inner transition hover:brightness-125"
+        >
+          <TreeIcon width={20} height={20} className="group-hover:hidden" />
+          <GridIcon width={18} height={18} className="hidden group-hover:block" />
+        </Link>
         <div className="min-w-0">
           <input
             value={name}
             onChange={(e) => props.onRename(e.target.value)}
             aria-label="Family tree name"
+            maxLength={200}
             spellCheck={false}
             className="w-[200px] max-w-full truncate rounded-md bg-transparent font-serif text-[18px] leading-tight text-stone-900 outline-none focus:bg-stone-100/70"
           />
           <div className="text-[11.5px] text-stone-500">
             {count} {count === 1 ? "person" : "people"}
             {generations > 0 && ` · ${generations} ${generations === 1 ? "generation" : "generations"}`}
+            {" · "}
+            <SaveBadge save={props.save} />
           </div>
         </div>
       </div>
@@ -81,12 +97,12 @@ export default function Toolbar(props: Props) {
         <IconButton label="Fit tree to screen" onClick={props.onFit} className="hidden sm:flex">
           <FitIcon />
         </IconButton>
-        <IconButton label="Export as JSON" onClick={props.onExport} disabled={count === 0} className="hidden sm:flex">
+        {/* <IconButton label="Export as JSON" onClick={props.onExport} disabled={count === 0} className="hidden sm:flex">
           <DownloadIcon />
         </IconButton>
         <IconButton label="Import JSON" onClick={() => fileRef.current?.click()} className="hidden sm:flex">
           <UploadIcon />
-        </IconButton>
+        </IconButton> */}
         <div className="relative">
           <IconButton label="More" onClick={() => setMenu((v) => !v)}>
             <MoreIcon />
@@ -115,22 +131,35 @@ export default function Toolbar(props: Props) {
                     Reset arrangement
                   </MenuItem>
                 )}
-                <div className="my-1 h-px bg-stone-100" />
                 <MenuItem danger icon={<TrashIcon width={16} height={16} />} onClick={() => { setMenu(false); props.onClear(); }}>
                   Clear tree
                 </MenuItem>
+                <div className="my-1 h-px bg-stone-100" />
+                <Link
+                  href="/"
+                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-stone-700 transition hover:bg-stone-100"
+                >
+                  <span className="text-stone-400"><GridIcon width={16} height={16} /></span>
+                  All family trees
+                </Link>
+                <MenuItem icon={<LogOutIcon width={16} height={16} />} onClick={() => { setMenu(false); props.onSignOut(); }}>
+                  Sign out
+                </MenuItem>
+                <p className="truncate px-3 pb-1 pt-1.5 text-[11.5px] text-stone-400" title={props.email}>
+                  {props.email}
+                </p>
               </div>
             </>
           )}
         </div>
-        <button
+        {/* <button
           type="button"
           onClick={props.onAdd}
           className="ml-1 flex h-9 items-center gap-1.5 rounded-xl bg-emerald-900 px-3.5 text-[13px] font-medium text-white shadow-sm transition hover:bg-emerald-800 active:scale-[0.98]"
         >
           <PlusIcon width={16} height={16} />
           <span className="hidden sm:inline">Add person</span>
-        </button>
+        </button> */}
         <input
           ref={fileRef}
           type="file"
@@ -144,6 +173,23 @@ export default function Toolbar(props: Props) {
         />
       </div>
     </header>
+  );
+}
+
+const SAVE_LABEL: Record<SaveStatus, { text: string; cls: string }> = {
+  saved: { text: "Saved", cls: "text-stone-400" },
+  pending: { text: "Saving…", cls: "text-stone-400" },
+  saving: { text: "Saving…", cls: "text-stone-400" },
+  error: { text: "Not saved: retrying", cls: "text-red-600" },
+  conflict: { text: "Not saved", cls: "text-amber-700" },
+};
+
+function SaveBadge({ save }: { save: SaveStatus }) {
+  const { text, cls } = SAVE_LABEL[save];
+  return (
+    <span role="status" className={cls}>
+      {text}
+    </span>
   );
 }
 
@@ -226,9 +272,8 @@ function SearchBox({ people, onPick }: { people: Person[]; onPick: (id: string) 
                 onMouseDown={(e) => e.preventDefault()}
                 onMouseEnter={() => setActive(i)}
                 onClick={() => pick(p.id)}
-                className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left ${
-                  i === active ? "bg-stone-100" : ""
-                }`}
+                className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left ${i === active ? "bg-stone-100" : ""
+                  }`}
               >
                 <Avatar person={p} size={30} />
                 <span className="min-w-0 flex-1">
@@ -288,9 +333,8 @@ function MenuItem({
     <button
       type="button"
       onClick={onClick}
-      className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium transition ${
-        danger ? "text-red-600 hover:bg-red-50" : "text-stone-700 hover:bg-stone-100"
-      }`}
+      className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-[13px] font-medium transition ${danger ? "text-red-600 hover:bg-red-50" : "text-stone-700 hover:bg-stone-100"
+        }`}
     >
       <span className={danger ? "text-red-500" : "text-stone-400"}>{icon}</span>
       {children}

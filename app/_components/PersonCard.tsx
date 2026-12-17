@@ -31,9 +31,8 @@ export default function PersonCard({ person, x, y, state, onClick, onDoubleClick
       onDoubleClick={onDoubleClick}
       {...drag}
       aria-pressed={selected}
-      className={`absolute flex items-center gap-3 rounded-2xl border bg-white pl-4 pr-3 text-left outline-none transition-[opacity,box-shadow,transform,border-color] duration-200 focus-visible:ring-4 focus-visible:ring-emerald-900/20 ${
-        state === "dim" ? "opacity-35 hover:opacity-80" : ""
-      } ${selected ? "-translate-y-0.5" : "hover:-translate-y-0.5"}`}
+      className={`absolute flex items-center gap-3 rounded-2xl border bg-white pl-4 pr-3 text-left outline-none transition-[opacity,box-shadow,transform,border-color] duration-200 focus-visible:ring-4 focus-visible:ring-emerald-900/20 ${state === "dim" ? "opacity-35 hover:opacity-80" : ""
+        } ${selected ? "-translate-y-0.5" : "hover:-translate-y-0.5"}`}
       style={{
         left: x,
         top: y,
@@ -43,6 +42,7 @@ export default function PersonCard({ person, x, y, state, onClick, onDoubleClick
         boxShadow: selected
           ? `0 0 0 4px ${g.soft}, 0 16px 32px -14px rgba(60, 45, 30, 0.4)`
           : "0 1px 2px rgba(60, 45, 30, 0.05), 0 8px 20px -10px rgba(60, 45, 30, 0.22)",
+        opacity: isDeceased(person) ? 0.65 : 1,
       }}
     >
       <span

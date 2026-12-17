@@ -3,27 +3,52 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { computeLayout } from "@/lib/family/layout";
 import { sampleTree } from "@/lib/family/sample";
-import { commit, redo, undo, useTreeStore } from "@/lib/family/store";
+import { commit, flush, keepMine, redo, undo, useTreeStore, type SaveStatus } from "@/lib/family/store";
 import * as T from "@/lib/family/tree";
 import type { Tree } from "@/lib/family/types";
+import { signOut } from "../auth/actions";
 import EmptyState from "./EmptyState";
 import PersonPanel, { type RelativeKind } from "./PersonPanel";
 import TreeCanvas, { PANEL_SPACE } from "./TreeCanvas";
 import Toolbar from "./Toolbar";
 
-export default function FamilyTreeApp() {
-  const store = useTreeStore();
+export default function FamilyTreeApp({
+  treeId,
+  initialTree,
+  version,
+  email,
+}: {
+  treeId: string;
+  initialTree: Tree;
+  version: number;
+  email: string;
+}) {
+  const store = useTreeStore(treeId, initialTree, version);
   if (!store) return <LoadingShell />;
   return (
     <FamilyTreeEditor
       tree={store.tree}
       canUndo={store.past.length > 0}
       canRedo={store.future.length > 0}
+      save={store.save}
+      email={email}
     />
   );
 }
 
-function FamilyTreeEditor({ tree, canUndo, canRedo }: { tree: Tree; canUndo: boolean; canRedo: boolean }) {
+function FamilyTreeEditor({
+  tree,
+  canUndo,
+  canRedo,
+  save,
+  email,
+}: {
+  tree: Tree;
+  canUndo: boolean;
+  canRedo: boolean;
+  save: SaveStatus;
+  email: string;
+}) {
   const [selected, setSelected] = useState<string | null>(null);
   const [freshId, setFreshId] = useState<string | null>(null);
   const [focusRequest, setFocusRequest] = useState<{ id: string; n: number } | null>(null);
@@ -183,6 +208,12 @@ function FamilyTreeEditor({ tree, canUndo, canRedo }: { tree: Tree; canUndo: boo
         generations={layout.generations}
         canUndo={canUndo}
         canRedo={canRedo}
+        save={save}
+        email={email}
+        onSignOut={async () => {
+          await flush();
+          await signOut();
+        }}
         onRename={(name) => commit((t) => ({ ...t, name }), "tree-name")}
         onUndo={undo}
         onRedo={redo}
@@ -220,6 +251,33 @@ function FamilyTreeEditor({ tree, canUndo, canRedo }: { tree: Tree; canUndo: boo
         </aside>
       )}
 
+      {save === "conflict" && (
+        <div
+          role="alert"
+          className="pop-in absolute left-1/2 top-[84px] z-40 flex w-[min(560px,calc(100%-1.5rem))] -translate-x-1/2 flex-col gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 shadow-xl sm:flex-row sm:items-center"
+        >
+          <p className="flex-1 text-[13.5px] leading-snug text-amber-900">
+            This tree was changed in another tab or device, so your latest edits here haven&apos;t been saved.
+          </p>
+          <div className="flex shrink-0 gap-2">
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="rounded-xl px-3 py-2 text-[13px] font-medium text-amber-900 hover:bg-amber-100"
+            >
+              Load theirs
+            </button>
+            <button
+              type="button"
+              onClick={() => void keepMine()}
+              className="rounded-xl bg-amber-900 px-3.5 py-2 text-[13px] font-medium text-white hover:bg-amber-800"
+            >
+              Keep mine
+            </button>
+          </div>
+        </div>
+      )}
+
       {toast && (
         <div className="pop-in pointer-events-none absolute bottom-5 left-1/2 z-40 -translate-x-1/2 rounded-full bg-stone-900 px-4 py-2.5 text-[13px] font-medium text-white shadow-xl">
           {toast}
@@ -235,7 +293,7 @@ function FamilyTreeEditor({ tree, canUndo, canRedo }: { tree: Tree; canUndo: boo
   );
 }
 
-function LoadingShell() {
+export function LoadingShell() {
   return (
     <main className="canvas-bg flex h-dvh w-full items-center justify-center">
       <div className="h-8 w-8 animate-spin rounded-full border-2 border-stone-300 border-t-emerald-800" />

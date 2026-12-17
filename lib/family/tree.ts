@@ -15,7 +15,7 @@ export function blankPerson(id: string, patch: Partial<Person> = {}): Person {
     firstName: "",
     lastName: "",
     secondLastName: "",
-    gender: "other",
+    gender: "male",
     birthDate: "",
     deathDate: "",
     birthPlace: "",
@@ -84,7 +84,7 @@ export function byBirth(a: Person, b: Person): number {
 }
 
 export function oppositeGender(g: Gender): Gender {
-  return g === "male" ? "female" : g === "female" ? "male" : "other";
+  return g === "male" ? "female" : "male";
 }
 
 // ---------- queries ----------
@@ -320,7 +320,8 @@ export function normalizeTree(raw: unknown): Tree {
       firstName: str(r.firstName),
       lastName: str(r.lastName),
       secondLastName: str(r.secondLastName),
-      gender: g === "male" || g === "female" ? g : "other",
+      // Older trees could say "other"; only male and female exist now.
+      gender: g === "female" ? "female" : "male",
       birthDate: str(r.birthDate),
       deathDate: str(r.deathDate),
       birthPlace: str(r.birthPlace),

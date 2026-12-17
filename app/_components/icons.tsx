@@ -83,3 +83,9 @@ export const ChevronIcon = (p: P) => (
 export const HeartIcon = (p: P) => (
   <svg {...base({ ...p, fill: "currentColor", stroke: "none" })}><path d={HEART_PATH} /></svg>
 );
+export const LogOutIcon = (p: P) => (
+  <svg {...base(p)}><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10" /></svg>
+);
+export const GridIcon = (p: P) => (
+  <svg {...base(p)}><rect x="4" y="4" width="7" height="7" rx="1.5" /><rect x="13" y="4" width="7" height="7" rx="1.5" /><rect x="4" y="13" width="7" height="7" rx="1.5" /><rect x="13" y="13" width="7" height="7" rx="1.5" /></svg>
+);
